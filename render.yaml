@@ -12,7 +12,7 @@ services:
     healthCheckPath: /
     envVars:
       - key: NODE_VERSION
-        value: 20
+        value: 22
       - key: MAX_PAIRINGS
         value: 10
       # Backup service (only the pairing site holds these; bots find it through their SESSION_ID)
@@ -41,7 +41,7 @@ services:
       sizeGB: 1
     envVars:
       - key: NODE_VERSION
-        value: 20
+        value: 22
       # Secrets: you fill these in on the Render dashboard
       - key: SESSION_ID
         sync: false
