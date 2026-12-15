@@ -33,8 +33,9 @@ export async function handle(sock, msg) {
   const text = textOf(msg).trim()
   if (!text.startsWith(prefix())) return
   const ts = Number(msg.messageTimestamp || 0)
-  if (ts < BOOT - 15) return // sent before the bot started: already answered, or too old to matter
-  if (Date.now() / 1000 - ts > 120) return // redelivered backlog after a reconnect: never re-run old commands
+  if (ts < BOOT - 15) return console.log(`Skipped ${text.split(/\s/)[0]}: sent ${Math.round(BOOT - ts)}s before the bot started`) // already answered, or too old to matter
+  const age = Date.now() / 1000 - ts
+  if (age > 120) return console.log(`Skipped ${text.split(/\s/)[0]}: message is ${Math.round(age)}s old. If this happens on every message, the clock of this computer/host is wrong`) // redelivered backlog after a reconnect: never re-run old commands
   if (alreadyHandled(msg)) return
 
   const [name, ...args] = text.slice(prefix().length).trim().split(/\s+/)
@@ -44,10 +45,14 @@ export async function handle(sock, msg) {
   const jid = msg.key.remoteJid
   const isGroup = jid.endsWith('@g.us')
   const sender = jidNormalizedUser(msg.key.fromMe ? sock.user.id : msg.key.participant || jid)
-  const isOwner = msg.key.fromMe || digits(sender) === digits(sock.user.id) || config.owners.includes(digits(sender)) || (store.get('sudo') ?? []).includes(digits(sender))
+  // WhatsApp may show a person as a LID (…@lid) and give their phone number separately (…Alt). Check both forms.
+  const alt = msg.key.fromMe ? null : isGroup ? msg.key.participantAlt : msg.key.remoteJidAlt
+  const senderIds = [sender, alt && jidNormalizedUser(alt)].filter(Boolean)
+  const myIds = [sock.user.id, sock.user.lid].filter(Boolean).map(digits)
+  const isOwner = msg.key.fromMe || senderIds.some((s) => myIds.includes(digits(s)) || config.owners.includes(digits(s)) || (store.get('sudo') ?? []).includes(digits(s)))
   if (state.mode === 'private' && !isOwner) return console.log(`Ignored ${prefix()}${cmd.name} from ${digits(sender)}: MODE is private and they are not an owner`)
 
-  console.log(`Command ${prefix()}${cmd.name} [${msg.key.id?.slice(0, 8)}] from ${digits(sender)}${isOwner ? ' (owner)' : ''} via ${digits(sock.user.id)}`)
+  console.log(`Command ${prefix()}${cmd.name} [${msg.key.id?.slice(0, 8)}] from ${digits(alt || sender)}${isOwner ? ' (owner)' : ''} via ${digits(sock.user.id)}`)
   const reply = (t, extra = {}) => sock.sendMessage(jid, { text: t, ...extra }, { quoted: msg })
   // Reactions double as a status indicator: ⏳ while the command runs, then ✅ or ❌.
   const react = (emoji) => sock.sendMessage(jid, { react: { text: emoji, key: msg.key } }).catch(() => {})
@@ -58,8 +63,8 @@ export async function handle(sock, msg) {
   let meta
   if (cmd.group || cmd.admin) {
     meta = await getMeta(sock, jid)
-    if (cmd.admin && !isOwner && !isAdminIn(meta, sender)) return reply('Group admins only.')
-    if (cmd.botAdmin && !isAdminIn(meta, sock.user.id)) return reply('Make me a group admin first.')
+    if (cmd.admin && !isOwner && !isAdminIn(meta, ...senderIds)) return reply('Group admins only.')
+    if (cmd.botAdmin && !isAdminIn(meta, sock.user.id, sock.user.lid)) return reply('Make me a group admin first.')
   }
 
   // Start the command straight away. The ⏳ reaction is sent alongside it (not before it), and the final ✅/❌

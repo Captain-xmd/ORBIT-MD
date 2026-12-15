@@ -32,8 +32,11 @@ export const putMeta = (jid, meta) => cache.set(jid, { meta, t: Date.now() })
 /** Cached group info for Baileys, so sending to a group does not need a lookup first. Kept in step by group events. */
 export const peekMeta = (jid) => { const hit = cache.get(jid); return hit && Date.now() - hit.t < 600_000 ? hit.meta : undefined }
 
-export const isAdminIn = (meta, jid) =>
-  meta.participants.some((p) => p.admin && [p.id, p.jid].some((x) => x && digits(x) === digits(jid)))
+// WhatsApp now identifies people by a LID as well as a phone number, so every id we know for someone is compared.
+export const isAdminIn = (meta, ...jids) => {
+  const want = jids.flat().filter(Boolean).map(digits)
+  return meta.participants.some((p) => p.admin && [p.id, p.jid, p.lid, p.phoneNumber].some((x) => x && want.includes(digits(x))))
+}
 
 const BANNER = new URL('../assets/menu.jpg', import.meta.url)
 let bannerBuf

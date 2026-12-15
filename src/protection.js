@@ -13,8 +13,9 @@ export async function guard(sock, msg) {
 
   const sender = msg.key.participant
   const meta = await getMeta(sock, jid)
-  if (isAdminIn(meta, sender) || config.owners.includes(digits(sender))) return false
-  if (!isAdminIn(meta, sock.user.id)) return false // needs admin rights to delete or remove
+  const senderIds = [sender, msg.key.participantAlt].filter(Boolean)
+  if (isAdminIn(meta, ...senderIds) || senderIds.some((s) => config.owners.includes(digits(s)))) return false
+  if (!isAdminIn(meta, sock.user.id, sock.user.lid)) return false // needs admin rights to delete or remove
 
   await sock.sendMessage(jid, { delete: msg.key })
   if (mode === 'kick') {
