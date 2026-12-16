@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@distube/ytdl-core": "latest",
-    "@whiskeysockets/baileys": "^7.2.2",
+    "@whiskeysockets/baileys": "^7.2.3",
     "dotenv": "^16.4.5",
     "pino": "^9.4.0",
     "wa-sticker-formatter": "^4.4.4",
