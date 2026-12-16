@@ -77,7 +77,13 @@ async function startPairing(number, origin = '') {
   jobs.set(job.id, job)
   job.timeout = setTimeout(() => end(job, { status: 'expired', error: 'The code expired. Request a new one.' }), LIFETIME)
 
-  const version = await getWaVersion()
+ let version
+try {
+  ;({ version } = await fetchLatestBaileysVersion())
+} catch {
+  version = await getWaVersion()
+}
+console.log('[pair] using WA version', version.join('.'))
   let gotCode
   const codeReady = new Promise((resolve, reject) => (gotCode = { resolve, reject }))
 
